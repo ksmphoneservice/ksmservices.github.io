@@ -1,0 +1,1145 @@
+
+<!DOCTYPE html>
+<html lang="my">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>KSM Phone Service</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:#f1f5fb;color:#172b45}
+header{background:linear-gradient(135deg,#0756a5,#1685e5);color:white;text-align:center;padding:28px 15px}
+header h1{margin:0;font-size:25px}
+header p{font-size:13px;margin-bottom:0}
+.container{max-width:650px;margin:auto;padding:18px}
+.search{width:100%;padding:14px;border:1px solid #ddd;border-radius:12px;font-size:15px;margin-bottom:18px}
+h2{color:#0864b9;font-size:20px}
+.card{background:white;padding:18px;border-radius:14px;margin-bottom:14px;box-shadow:0 3px 12px #0001}
+.brand{display:flex;align-items:center;justify-content:space-between;background:white;padding:15px;margin:9px 0;border-radius:12px;border:1px solid #e4ebf5}
+.brand button{background:#0864b9;color:white;border:0;padding:10px 17px;border-radius:8px}
+.brand strong{font-size:16px}
+.tools{display:none}
+.back{background:#64748b;color:white;border:0;padding:10px 18px;border-radius:8px;margin-bottom:12px}
+footer{text-align:center;color:#777;padding:20px;font-size:13px}
+</styl>
+</head>
+<body>
+
+<header>
+<h1>KSM PHONE SERVICE</h1>
+<p>FIRMWARE & SERVICE TOOLS CENTER</p>
+</header>
+
+<div class="container">
+
+<input class="search" id="search" placeholder="Search Brand or Model..." oninput="searchItems()">
+
+<div id="home">
+<div class="card">
+<h2>📱 FIRMWARE</h2>
+<p>Select your phone brand</p>
+<div id="brands"></div>
+</div>
+
+<div class="card">
+<h2>🛠 SERVICE TOOLS</h2>
+<p>Mobile Repair Tools & Software</p>
+<button onclick="showTools()">Explore Service Tools</button>
+</div>
+</div>
+
+<div id="detail" style="display:none">
+<button class="back" onclick="goHome()">← Back</button>
+<div class="card">
+<h2 id="brandTitle"></h2>
+
+<div id="firmwareList">
+  <p>Firmware များကို ရယူနေပါသည်...</p>
+</div>
+</div>
+</div>
+
+ <div id="toolPage" style="display:none">
+  <button class="back" onclick="goHome()">← Back</button>
+  <div class="card">
+    <h2>🛠 Service Tools</h2>
+    <div id="toolList">
+      Loading...
+    </div>
+
+
+</div>
+</div>
+<footer>© 2027 KSM Phone Service</footer>
+
+<script>
+const brandList=[
+"Samsung","Xiaomi","OPPO","Vivo",
+"Realme","Infinix","Tecno"
+];
+
+function loadBrands(){
+document.getElementById("brands").innerHTML="";
+brandList.forEach(name=>{
+let div=document.createElement("div");
+div.className="brand";
+div.innerHTML="<strong>"+name+"</strong><button onclick=\"openBrand('"+name+"')\">Open →</button>";
+document.getElementById("brands").appendChild(div);
+});
+}
+loadBrands();
+function openBrand(name){
+  document.getElementById("home").style.display="none";
+  document.getElementById("detail").style.display="block";
+  document.getElementById("toolPage").style.display="none";
+  document.getElementById("brandTitle").innerText="📱 "+name+" Firmware";
+
+  const content = document.getElementById("firmwareList");
+  content.innerHTML = "Loading...";
+
+  fetch(API_URL)
+    .then(response => response.json())
+    .then(result => {
+      if (result.status !== "success") {
+        content.innerHTML = "Data မရပါ";
+        return;
+      }
+
+      const items = result.data.filter(item =>
+        (item.brand || "").trim().toLowerCase() === name.trim().toLowerCase()
+      );
+
+      if (items.length === 0) {
+        content.innerHTML = "Firmware မရှိသေးပါ";
+        return;
+      }
+
+      content.innerHTML = items.map(item => `
+        <div class="firmware-card">
+          <h3>${item.model}</h3>
+          <p>Android: ${item.android}</p>
+          <p>Version09 697 613879 ${item.version}</p>
+          <p>Size: ${item.size}</p>
+          <a href="${item.link}" target="_blank" onclick="notifyDownload('${item.model || ""}')">Download</a>
+          <br><br>
+          <button onclick="editFirmware('${item.id}','${name}')">
+            ✏️ Edit
+          </button>
+          <button onclick="deleteFirmware('${item.id}','${name}')">
+            🗑️ Delete
+          </button>
+        </div>
+      `).join("");
+    })
+    .catch(error => {
+      content.innerHTML = "API ချိတ်ဆက်မှု မအောင်မြင်ပါ";
+      console.error(error);
+    });
+}
+function editFirmware(id, brand) {
+  fetch(API_URL)
+    .then(response => response.json())
+    .then(result => {
+      const item = result.data.find(x => String(x.id) === String(id));
+
+      if (!item) {
+        alert("Firmware မတွေ့ပါ");
+        return;
+      }
+
+      document.getElementById("editBox")?.remove();
+
+      document.body.insertAdjacentHTML("beforeend", `
+        <div id="editBox" style="
+          position:fixed; inset:0; background:#0009;
+          z-index:9999; padding:20px; overflow:auto;">
+          <div style="background:white;padding:20px;border-radius:12px;">
+            <h3>✏️ Edit Firmware</h3>
+
+            <input id="editPin" type="password"
+              placeholder="Admin Password" style="width:100%;padding:10px;"><br><br>
+
+            <input id="editModel" value="${item.model}"
+              placeholder="Model" style="width:100%;padding:10px;"><br><br>
+
+            <input id="editAndroid" value="${item.android}"
+              placeholder="Android" style="width:100%;padding:10px;"><br><br>
+
+            <input id="editVersion" value="${item.version}"
+              placeholder="Version" style="width:100%;padding:10px;"><br><br>
+
+            <input id="editSize" value="${item.size}"
+              placeholder="Size" style="width:100%;padding:10px;"><br><br>
+
+            <input id="editLink" value="${item.link}"
+              placeholder="Download Link" style="width:100%;padding:10px;"><br><br>
+
+            <button onclick="saveEditFirmware('${id}','${brand}')">
+              💾 Save Changes
+            </button>
+
+            <button onclick="document.getElementById('editBox').remove()">
+              Cancel
+            </button>
+          </div>
+        </div>
+      `);
+    })
+    .catch(() => alert("09 697 613879 ဖတ်မရပါ"));
+}
+
+function saveEditFirmware(id, brand) {
+  const data = {
+    action: "edit",
+    pin: document.getElementById("editPin").value,
+    id: id,
+    brand: brand,
+    model: document.getElementById("editModel").value,
+    android: document.getElementById("editAndroid").value,
+    version: document.getElementById("editVersion").value,
+    size: document.getElementById("editSize").value,
+    link: document.getElementById("editLink").value
+  };
+
+  if (!data.pin) {
+    alert("Password ထည့်ပါ");
+    return;
+  }
+
+  fetch(API_URL, {
+    method: "POST",
+    body: JSON.stringify(data)
+  })
+  .then(response => response.json())
+  .then(result => {
+    alert(result.message);
+
+    if (result.status === "success") {
+      document.getElementById("editBox").remove();
+      openBrand(brand);
+    }
+  })
+  .catch(() => alert("API ချိတ်ဆက်မှု မအောင်မြင်ပါ"));
+}
+
+function deleteFirmware(id, brand) {
+  document.getElementById("deleteForm")?.remove();
+
+  const form = document.createElement("div");
+  form.id = "deleteForm";
+
+  form.innerHTML = `
+    <div style="background:white;color:black;padding:20px;
+    border-radius:12px;max-width:350px;margin:30px auto;">
+      <h3>🗑️ Firmware ဖျက်မည်</h3>
+      <p>ID: ${id}</p>
+      <p>ဖျက်ရန် Admin PIN ထည့်ပါ</p>
+      <input id="deletePin" type="password"
+      placeholder="Admin PIN"
+      style="width:100%;padding:12px;box-sizing:border-box;">
+      <br><br>
+      <button onclick="confirmDeleteFirmware('${id}','${brand}')">
+      ဖျက်မည်
+      </button>
+      <button onclick="document.getElementById('deleteForm').remove()">
+      မဖျက်တော့ပါ
+      </button>
+    </div>
+  `;
+
+  document.body.appendChild(form);
+}
+function confirmDeleteFirmware(id, brand) {
+  const pin = document.getElementById("deletePin").value;
+
+  if (!pin) {
+    alert("Admin PIN ထည့်ပါ");
+    return;
+  }
+
+  fetch(API_URL, {
+    method: "POST",
+    body: JSON.stringify({
+      action: "delete",
+      pin: pin,
+      id: id
+    })
+  })
+  .then(response => response.text())
+  .then(text => {
+    alert("API ပြန်စာ:\n" + text);
+
+    try {
+      const result = JSON.parse(text);
+
+      if (result.status === "success") {
+        document.getElementById("deleteForm").remove();
+        openBrand(brand);
+      }
+    } catch (e) {
+      alert("JSON ဖတ်မရပါ");
+    }
+  })
+  .catch(error => {
+    alert("ချိတ်ဆက်မှု Error: " + error.message);
+  });
+}
+function showTools() {
+  document.getElementById("home").style.display = "none";
+  document.getElementById("detail").style.display = "none";
+  document.getElementById("toolPage").style.display = "block";
+
+  const content = document.getElementById("toolList");
+  content.innerHTML = "Loading...";
+
+  fetch(API_URL + "?type=Service%20Tools")
+    .then(response => response.json())
+    .then(result => {
+      if (result.status !== "success") {
+        content.innerHTML = "Data မရပါ";
+        return;
+      }
+
+      if (!result.data || result.data.length === 0) {
+        content.innerHTML = "Service Tools မရှိသေးပါ";
+        return;
+      }
+
+      content.innerHTML = result.data.map(item => `
+        <div class="firmware-card">
+          <h3>${item.toolName || ""}</h3>
+          <p>Category: ${item.category || ""}</p>
+          <p>Version: ${item.version || ""}</p>
+          <p>Size: ${item.size || ""}</p>
+          <a href="${item.link || "#"}" target="_blank" onclick="notifyDownload('${item.toolName || ""}')">Download</a>
+          <br><br>
+          <button onclick="editTool('${item.id}')">✏️ Edit</button>
+          <button onclick="deleteTool('${item.id}')">🗑 Delete</button>
+        </div>
+      `).join("");
+    })
+    .catch(error => {
+      content.innerHTML = "API ချိတ်ဆက်မှု မအောင်မြင်ပါ";
+      console.error(error);
+    });
+}
+function notifyDownload(toolName) {
+  const url = API_URL + "?action=download&tool=" + encodeURIComponent(toolName) + "&t=" + Date.now();
+
+  fetch(url, {
+    method: "GET",
+    mode: "no-cors"
+  });
+}
+function goHome(){
+document.getElementById("home").style.display="block";
+document.getElementById("detail").style.display="none";
+document.getElementById("toolPage").style.display="none";
+document.getElementById("search").value="";
+searchItems();
+}
+function editTool(id) {
+  const category = prompt("Tool Category:");
+  if (category === null) return;
+
+  const toolName = prompt("Tool Name:");
+  if (toolName === null) return;
+
+  const version = prompt("Tool Version:");
+  if (version === null) return;
+
+  const size = prompt("Tool Size:");
+  if (size === null) return;
+
+  const link = prompt("Download Link:");
+  if (link === null) return;
+
+  const pin = prompt("Admin Password:");
+  if (pin === null) return;
+
+  const data = {
+    action: "edit",
+    type: "Service Tools",
+    id: id,
+    pin: pin,
+    category: category,
+    toolName: toolName,
+    version: version,
+    size: size,
+    link: link
+  };
+
+  fetch(API_URL, {
+    method: "POST",
+    body: JSON.stringify(data)
+  })
+  .then(response => response.json())
+  .then(result => {
+    alert(result.message || "ပြီးပါပြီ");
+    if (result.status === "success") showTools();
+  })
+  .catch(error => alert("API ချိတ်ဆက်မှု မအောင်မြင်ပါ"));
+}
+
+
+function deleteTool(id) {
+  if (!confirm("ဒီ Tool ကို ဖျက်မှာ သေချာပါသလား?")) return;
+
+  const pin = prompt("Admin Password:");
+  if (pin === null) return;
+
+  const data = {
+    action: "delete",
+    type: "Service Tools",
+    id: id,
+    pin: pin
+  };
+
+  fetch(API_URL, {
+    method: "POST",
+    body: JSON.stringify(data)
+  })
+  .then(response => response.json())
+  .then(result => {
+    alert(result.message || "ပြီးပါပြီ");
+    if (result.status === "success") showTools();
+  })
+  .catch(error => alert("API ချိတ်ဆက်မှု မအောင်မြင်ပါ"));
+  }
+function searchItems(){
+let value=document.getElementById("search").value.toLowerCase();
+document.querySelectorAll(".brand").forEach(item=>{
+item.style.display=item.innerText.toLowerCase().includes(value)?"flex":"none";
+});
+}
+function showAdmin() {
+  const panel = document.getElementById("adminPanel");
+  panel.style.display =
+    panel.style.display === "none" ? "block" : "none";
+}
+
+function addFirmware() {
+  const data = {
+    action: "add",
+type: "Firmware",
+    pin: document.getElementById("adminPin").value,
+    brand: document.getElementById("adminBrand").value.trim(),
+    model: document.getElementById("adminModel").value.trim(),
+    android: document.getElementById("adminAndroid").value.trim(),
+    version: document.getElementById("adminVersion").value.trim(),
+    size: document.getElementById("adminSize").value.trim(),
+    link: document.getElementById("adminLink").value.trim()
+  };
+
+  if (!data.pin || !data.brand || !data.model || !data.link) {
+    alert("အချက်အလက်များ ဖြည့်ပါ");
+    return;
+  }
+
+  fetch(API_URL, {
+    method: "POST",
+    body: JSON.stringify(data)
+  })
+  .then(response => response.json())
+  .then(result => {
+    alert(result.message || "ပြီးပါပြီ");
+  })
+  .catch(error => {
+    alert("ချိတ်ဆက်မှု ပြဿနာရှိပါတယ်။");
+    console.error(error);
+  });
+                                       }
+function addTool() {
+  const data = {
+    type: "Service Tools",
+    action: "add",
+    pin: document.getElementById("adminPin").value,
+    category: document.getElementById("adminToolCategory").value.trim(),
+    toolName: document.getElementById("adminToolName").value.trim(),
+    version: document.getElementById("adminToolVersion").value.trim(),
+    size: document.getElementById("adminToolSize").value.trim(),
+    link: document.getElementById("adminToolLink").value.trim()
+  };
+
+  if (!data.pin || !data.toolName || !data.link) {
+    alert("Tool အချက်အလက်များ ဖြည့်ပါ");
+    return;
+  }
+
+  fetch(API_URL, {
+    method: "POST",
+    body: JSON.stringify(data)
+  })
+  .then(response => response.json())
+  .then(result => {
+    alert(result.message || "ပြီးပါပြီ");
+  })
+  .catch(error => {
+    alert("ချိတ်ဆက်မှု ပြဿနာရှိပါတယ်။");
+    console.error(error);
+  });
+}
+loadBrands();
+</script>
+  
+<script>
+const API_URL = "https://script.google.com/macros/s/AKfycbxJC6E6YkHQxiHVkfQiMncOuAh9UNTN5cctaXsl0s9gouZRaMiWFbNXPY7x5RBsimwCQg/exec";
+
+fetch(API_URL)
+  .then(response => response.json())
+  .then(data => {
+    console.log(data);
+    if (data.status === "success") {
+      alert("KSM API ချိတ်ဆက်မှု အောင်မြင်ပါသည်");
+    } else {
+      alert(data.message);
+    }
+  })
+  .catch(error => {
+    alert("API ချိတ်ဆက်မှု မအောင်မြင်ပါ");
+    console.error(error);
+  });
+
+
+</script>
+<!-- KSM ADMIN PANEL -->
+<div style="padding:15px;text-align:center;">
+  <button onclick="showAdmin()"
+    style="background:#1565c0;color:white;padding:12px 25px;border:0;border-radius:8px;">
+    🔐 Admin Panel
+  </button>
+</div>
+
+<div id="adminPanel" style="display:none;padding:15px;background:#eef4ff;">
+
+  <h2>🔐 KSM Admin Panel</h2>
+
+  <input id="adminPin" type="password"
+    placeholder="Admin Password"><br><br>
+
+  <button onclick="
+    document.getElementById('firmwareForm').style.display='block';
+    document.getElementById('toolForm').style.display='none';
+  " style="background:#1565c0;color:white;padding:12px;border:0;border-radius:8px;">
+    📱 Firmware Management
+  </button>
+
+  <br><br>
+
+  <button onclick="
+    document.getElementById('toolForm').style.display='block';
+    document.getElementById('firmwareForm').style.display='none';
+  " style="background:#2e7d32;color:white;padding:12px;border:0;border-radius:8px;">
+    🛠 Service Tools Management
+  </button>
+
+  <br><br>
+
+  <div id="firmwareForm" style="display:none;background:white;padding:15px;border-radius:10px;">
+
+    <h3>📱 Add Firmware</h3>
+
+    <input id="adminBrand" placeholder="Brand"><br><br>
+    <input id="adminModel" placeholder="Model"><br><br>
+    <input id="adminAndroid" placeholder="Android"><br><br>
+    <input id="adminVersion" placeholder="Version"><br><br>
+    <input id="adminSize" placeholder="Size"><br><br>
+    <input id="adminLink" placeholder="Download Link"><br><br>
+
+    <button onclick="addFirmware()" style="background:#1565c0;color:white;padding:12px;border:0;border-radius:8px;">
+      ➕ Add Firmware
+    </button>
+
+  </div>
+
+  <div id="toolForm" style="display:none;background:white;padding:15px;border-radius:10px;">
+
+    <h3>🛠 Add Service Tool</h3>
+
+    <input id="adminToolCategory" placeholder="Tool Category"><br><br>
+    <input id="adminToolName" placeholder="Tool Name"><br><br>
+    <input id="adminToolVersion" placeholder="Tool Version"><br><br>
+    <input id="adminToolSize" placeholder="Tool Size"><br><br>
+    <input id="adminToolLink" placeholder="Tool Download Link"><br><br>
+
+    <button onclick="addTool()" style="background:#2e7d32;color:white;padding:12px;border:0;border-radius:8px;">
+      ➕ Add Tool
+    </button>
+
+  </div>
+
+</div>
+</body>
+</html>
+-radius:12px;border:1px solid #e4ebf5}
+.brand button{background:#0864b9;color:white;border:0;padding:10px 17px;border-radius:8px}
+.brand strong{font-size:16px}
+.tools{display:none}
+.back{background:#64748b;color:white;border:0;padding:10px 18px;border-radius:8px;margin-bottom:12px}
+footer{text-align:center;color:#777;padding:20px;font-size:13px}
+</style>
+</head>
+<body>
+
+<header>
+<h1>KSM PHONE SERVICE</h1>
+<p>FIRMWARE & SERVICE TOOLS CENTER</p>
+</header>
+
+<div class="container">
+
+<input class="search" id="search" placeholder="Search Brand or Model..." oninput="searchItems()">
+
+<div id="home">
+<div class="card">
+<h2>📱 FIRMWARE</h2>
+<p>Select your phone brand</p>
+<div id="brands"></div>
+</div>
+
+<div class="card">
+<h2>🛠 SERVICE TOOLS</h2>
+<p>Mobile Repair Tools & Software</p>
+<button onclick="showTools()">Explore Service Tools</button>
+</div>
+</div>
+
+<div id="detail" style="display:none">
+<button class="back" onclick="goHome()">← Back</button>
+<div class="card">
+<h2 id="brandTitle"></h2>
+
+<div id="firmwareList">
+  <p>Firmware များကို ရယူနေပါသည်...</p>
+</div>
+</div>
+</div>
+
+ <div id="toolPage" style="display:none">
+  <button class="back" onclick="goHome()">← Back</button>
+  <div class="card">
+    <h2>🛠 Service Tools</h2>
+    <div id="toolList">
+      Loading...
+    </div>
+
+
+</div>
+</div>
+<footer>© 2027 KSM Phone Service</footer>
+
+<script>
+const API_URL = "https://script.google.com/macros/s/AKfycbxJC6E6YkHQxiHVkfQiMncOuAh9UNTN5cctaXsl0s9gouZRaMiWFbNXPY7x5RBsimwCQg/exec";
+let brandList = [];
+
+function loadBrands(){
+  fetch(API_URL)
+    .then(response => response.json())
+    .then(result => {
+      if (result.status !== "success") return;
+
+      brandList = [...new Set(
+        result.data
+          .map(item => (item.brand || "").trim())
+          .filter(name => name !== "")
+      )];
+
+      const container = document.getElementById("brands");
+      container.innerHTML = "";
+
+      brandList.forEach(name => {
+        let div = document.createElement("div");
+        div.className = "brand";
+        div.innerHTML =
+          "<strong>" + name + "</strong>" +
+          "<button onclick=\"openBrand('" + name + "')\">Open →</button>";
+
+        container.appendChild(div);
+      });
+    })
+    .catch(error => console.error(error));
+}
+loadBrands();
+function openBrand(name){
+  document.getElementById("home").style.display="none";
+  document.getElementById("detail").style.display="block";
+  document.getElementById("toolPage").style.display="none";
+  document.getElementById("brandTitle").innerText="📱 "+name+" Firmware";
+
+  const content = document.getElementById("firmwareList");
+  content.innerHTML = "Loading...";
+
+  fetch(API_URL)
+    .then(response => response.json())
+    .then(result => {
+      if (result.status !== "success") {
+        content.innerHTML = "Data မရပါ";
+        return;
+      }
+
+      const items = result.data.filter(item =>
+        (item.brand || "").trim().toLowerCase() === name.trim().toLowerCase()
+      );
+
+      if (items.length === 0) {
+        content.innerHTML = "Firmware မရှိသေးပါ";
+        return;
+      }
+
+      content.innerHTML = items.map(item => `
+        <div class="firmware-card">
+          <h3>${item.model}</h3>
+          <p>Android: ${item.android}</p>
+          <p>Version09 697 613879 ${item.version}</p>
+          <p>Size: ${item.size}</p>
+          <a href="${item.link}" target="_blank" onclick="notifyDownload('${item.model || ""}')">Download</a>
+          <br><br>
+          <button onclick="editFirmware('${item.id}','${name}')">
+            ✏️ Edit
+          </button>
+          <button onclick="deleteFirmware('${item.id}','${name}')">
+            🗑️ Delete
+          </button>
+        </div>
+      `).join("");
+    })
+    .catch(error => {
+      content.innerHTML = "API ချိတ်ဆက်မှု မအောင်မြင်ပါ";
+      console.error(error);
+    });
+}
+function editFirmware(id, brand) {
+  fetch(API_URL)
+    .then(response => response.json())
+    .then(result => {
+      const item = result.data.find(x => String(x.id) === String(id));
+
+      if (!item) {
+        alert("Firmware မတွေ့ပါ");
+        return;
+      }
+
+      document.getElementById("editBox")?.remove();
+
+      document.body.insertAdjacentHTML("beforeend", `
+        <div id="editBox" style="
+          position:fixed; inset:0; background:#0009;
+          z-index:9999; padding:20px; overflow:auto;">
+          <div style="background:white;padding:20px;border-radius:12px;">
+            <h3>✏️ Edit Firmware</h3>
+
+            <input id="editPin" type="password"
+              placeholder="Admin Password" style="width:100%;padding:10px;"><br><br>
+
+            <input id="editModel" value="${item.model}"
+              placeholder="Model" style="width:100%;padding:10px;"><br><br>
+
+            <input id="editAndroid" value="${item.android}"
+              placeholder="Android" style="width:100%;padding:10px;"><br><br>
+
+            <input id="editVersion" value="${item.version}"
+              placeholder="Version" style="width:100%;padding:10px;"><br><br>
+
+            <input id="editSize" value="${item.size}"
+              placeholder="Size" style="width:100%;padding:10px;"><br><br>
+
+            <input id="editLink" value="${item.link}"
+              placeholder="Download Link" style="width:100%;padding:10px;"><br><br>
+
+            <button onclick="saveEditFirmware('${id}','${brand}')">
+              💾 Save Changes
+            </button>
+
+            <button onclick="document.getElementById('editBox').remove()">
+              Cancel
+            </button>
+          </div>
+        </div>
+      `);
+    })
+    .catch(() => alert("09 697 613879 ဖတ်မရပါ"));
+}
+
+function saveEditFirmware(id, brand) {
+  const data = {
+    action: "edit",
+    pin: document.getElementById("editPin").value,
+    id: id,
+    brand: brand,
+    model: document.getElementById("editModel").value,
+    android: document.getElementById("editAndroid").value,
+    version: document.getElementById("editVersion").value,
+    size: document.getElementById("editSize").value,
+    link: document.getElementById("editLink").value
+  };
+
+  if (!data.pin) {
+    alert("Password ထည့်ပါ");
+    return;
+  }
+
+  fetch(API_URL, {
+    method: "POST",
+    body: JSON.stringify(data)
+  })
+  .then(response => response.json())
+  .then(result => {
+    alert(result.message);
+
+    if (result.status === "success") {
+      document.getElementById("editBox").remove();
+      openBrand(brand);
+    }
+  })
+  .catch(() => alert("API ချိတ်ဆက်မှု မအောင်မြင်ပါ"));
+}
+
+function deleteFirmware(id, brand) {
+  document.getElementById("deleteForm")?.remove();
+
+  const form = document.createElement("div");
+  form.id = "deleteForm";
+
+  form.innerHTML = `
+    <div style="background:white;color:black;padding:20px;
+    border-radius:12px;max-width:350px;margin:30px auto;">
+      <h3>🗑️ Firmware ဖျက်မည်</h3>
+      <p>ID: ${id}</p>
+      <p>ဖျက်ရန် Admin PIN ထည့်ပါ</p>
+      <input id="deletePin" type="password"
+      placeholder="Admin PIN"
+      style="width:100%;padding:12px;box-sizing:border-box;">
+      <br><br>
+      <button onclick="confirmDeleteFirmware('${id}','${brand}')">
+      ဖျက်မည်
+      </button>
+      <button onclick="document.getElementById('deleteForm').remove()">
+      မဖျက်တော့ပါ
+      </button>
+    </div>
+  `;
+
+  document.body.appendChild(form);
+}
+function confirmDeleteFirmware(id, brand) {
+  const pin = document.getElementById("deletePin").value;
+
+  if (!pin) {
+    alert("Admin PIN ထည့်ပါ");
+    return;
+  }
+
+  fetch(API_URL, {
+    method: "POST",
+    body: JSON.stringify({
+      action: "delete",
+      pin: pin,
+      id: id
+    })
+  })
+  .then(response => response.text())
+  .then(text => {
+    alert("API ပြန်စာ:\n" + text);
+
+    try {
+      const result = JSON.parse(text);
+
+      if (result.status === "success") {
+        document.getElementById("deleteForm").remove();
+        openBrand(brand);
+      }
+    } catch (e) {
+      alert("JSON ဖတ်မရပါ");
+    }
+  })
+  .catch(error => {
+    alert("ချိတ်ဆက်မှု Error: " + error.message);
+  });
+}
+function showTools() {
+  document.getElementById("home").style.display = "none";
+  document.getElementById("detail").style.display = "none";
+  document.getElementById("toolPage").style.display = "block";
+
+  const content = document.getElementById("toolList");
+  content.innerHTML = "Loading...";
+
+  fetch(API_URL + "?type=Service%20Tools")
+    .then(response => response.json())
+    .then(result => {
+      if (result.status !== "success") {
+        content.innerHTML = "Data မရပါ";
+        return;
+      }
+
+      if (!result.data || result.data.length === 0) {
+        content.innerHTML = "Service Tools မရှိသေးပါ";
+        return;
+      }
+
+      content.innerHTML = result.data.map(item => `
+        <div class="firmware-card">
+          <h3>${item.toolName || ""}</h3>
+          <p>Category: ${item.category || ""}</p>
+          <p>Version: ${item.version || ""}</p>
+          <p>Size: ${item.size || ""}</p>
+          <a href="${item.link || "#"}" target="_blank" onclick="notifyDownload('${item.toolName || ""}')">Download</a>
+          <br><br>
+          <button onclick="editTool('${item.id}')">✏️ Edit</button>
+          <button onclick="deleteTool('${item.id}')">🗑 Delete</button>
+        </div>
+      `).join("");
+    })
+    .catch(error => {
+      content.innerHTML = "API ချိတ်ဆက်မှု မအောင်မြင်ပါ";
+      console.error(error);
+    });
+}
+function notifyDownload(toolName) {
+  const url = API_URL + "?action=download&tool=" + encodeURIComponent(toolName) + "&t=" + Date.now();
+
+  fetch(url, {
+    method: "GET",
+    mode: "no-cors"
+  });
+}
+function goHome(){
+document.getElementById("home").style.display="block";
+document.getElementById("detail").style.display="none";
+document.getElementById("toolPage").style.display="none";
+document.getElementById("search").value="";
+searchItems();
+}
+function editTool(id) {
+  const category = prompt("Tool Category:");
+  if (category === null) return;
+
+  const toolName = prompt("Tool Name:");
+  if (toolName === null) return;
+
+  const version = prompt("Tool Version:");
+  if (version === null) return;
+
+  const size = prompt("Tool Size:");
+  if (size === null) return;
+
+  const link = prompt("Download Link:");
+  if (link === null) return;
+
+  const pin = prompt("Admin Password:");
+  if (pin === null) return;
+
+  const data = {
+    action: "edit",
+    type: "Service Tools",
+    id: id,
+    pin: pin,
+    category: category,
+    toolName: toolName,
+    version: version,
+    size: size,
+    link: link
+  };
+
+  fetch(API_URL, {
+    method: "POST",
+    body: JSON.stringify(data)
+  })
+  .then(response => response.json())
+  .then(result => {
+    alert(result.message || "ပြီးပါပြီ");
+    if (result.status === "success") showTools();
+  })
+  .catch(error => alert("API ချိတ်ဆက်မှု မအောင်မြင်ပါ"));
+}
+
+
+function deleteTool(id) {
+  if (!confirm("ဒီ Tool ကို ဖျက်မှာ သေချာပါသလား?")) return;
+
+  const pin = prompt("Admin Password:");
+  if (pin === null) return;
+
+  const data = {
+    action: "delete",
+    type: "Service Tools",
+    id: id,
+    pin: pin
+  };
+
+  fetch(API_URL, {
+    method: "POST",
+    body: JSON.stringify(data)
+  })
+  .then(response => response.json())
+  .then(result => {
+    alert(result.message || "ပြီးပါပြီ");
+    if (result.status === "success") showTools();
+  })
+  .catch(error => alert("API ချိတ်ဆက်မှု မအောင်မြင်ပါ"));
+  }
+function searchItems(){
+let value=document.getElementById("search").value.toLowerCase();
+document.querySelectorAll(".brand").forEach(item=>{
+item.style.display=item.innerText.toLowerCase().includes(value)?"flex":"none";
+});
+}
+function showAdmin() {
+  const panel = document.getElementById("adminPanel");
+  panel.style.display =
+    panel.style.display === "none" ? "block" : "none";
+}
+
+function addFirmware() {
+  const data = {
+    action: "add",
+type: "Firmware",
+    pin: document.getElementById("adminPin").value,
+    brand: document.getElementById("adminBrand").value.trim(),
+    model: document.getElementById("adminModel").value.trim(),
+    android: document.getElementById("adminAndroid").value.trim(),
+    version: document.getElementById("adminVersion").value.trim(),
+    size: document.getElementById("adminSize").value.trim(),
+    link: document.getElementById("adminLink").value.trim()
+  };
+
+  if (!data.pin || !data.brand || !data.model || !data.link) {
+    alert("အချက်အလက်များ ဖြည့်ပါ");
+    return;
+  }
+
+  fetch(API_URL, {
+    method: "POST",
+    body: JSON.stringify(data)
+  })
+  .then(response => response.json())
+  .then(result => {
+    alert(result.message || "ပြီးပါပြီ");
+  })
+  .catch(error => {
+    alert("ချိတ်ဆက်မှု ပြဿနာရှိပါတယ်။");
+    console.error(error);
+  });
+                                       }
+function addTool() {
+  const data = {
+    type: "Service Tools",
+    action: "add",
+    pin: document.getElementById("adminPin").value,
+    category: document.getElementById("adminToolCategory").value.trim(),
+    toolName: document.getElementById("adminToolName").value.trim(),
+    version: document.getElementById("adminToolVersion").value.trim(),
+    size: document.getElementById("adminToolSize").value.trim(),
+    link: document.getElementById("adminToolLink").value.trim()
+  };
+
+  if (!data.pin || !data.toolName || !data.link) {
+    alert("Tool အချက်အလက်များ ဖြည့်ပါ");
+    return;
+  }
+
+  fetch(API_URL, {
+    method: "POST",
+    body: JSON.stringify(data)
+  })
+  .then(response => response.json())
+  .then(result => {
+    alert(result.message || "ပြီးပါပြီ");
+  })
+  .catch(error => {
+    alert("ချိတ်ဆက်မှု ပြဿနာရှိပါတယ်။");
+    console.error(error);
+  });
+}
+loadBrands();
+</script>
+  
+<script>
+const API_URL = "https://script.google.com/macros/s/AKfycbxJC6E6YkHQxiHVkfQiMncOuAh9UNTN5cctaXsl0s9gouZRaMiWFbNXPY7x5RBsimwCQg/exec";
+
+fetch(API_URL)
+  .then(response => response.json())
+  .then(data => {
+    console.log(data);
+    if (data.status === "success") {
+      alert("KSM API ချိတ်ဆက်မှု အောင်မြင်ပါသည်");
+    } else {
+      alert(data.message);
+    }
+  })
+  .catch(error => {
+    alert("API ချိတ်ဆက်မှု မအောင်မြင်ပါ");
+    console.error(error);
+  });
+
+
+</script>
+<!-- KSM ADMIN PANEL -->
+<div style="padding:15px;text-align:center;">
+  <button onclick="showAdmin()"
+    style="background:#1565c0;color:white;padding:12px 25px;border:0;border-radius:8px;">
+    🔐 Admin Panel
+  </button>
+</div>
+
+<div id="adminPanel" style="display:none;padding:15px;background:#eef4ff;">
+
+  <h2>🔐 KSM Admin Panel</h2>
+
+  <input id="adminPin" type="password"
+    placeholder="Admin Password"><br><br>
+
+  <button onclick="
+    document.getElementById('firmwareForm').style.display='block';
+    document.getElementById('toolForm').style.display='none';
+  " style="background:#1565c0;color:white;padding:12px;border:0;border-radius:8px;">
+    📱 Firmware Management
+  </button>
+
+  <br><br>
+
+  <button onclick="
+    document.getElementById('toolForm').style.display='block';
+    document.getElementById('firmwareForm').style.display='none';
+  " style="background:#2e7d32;color:white;padding:12px;border:0;border-radius:8px;">
+    🛠 Service Tools Management
+  </button>
+
+  <br><br>
+
+  <div id="firmwareForm" style="display:none;background:white;padding:15px;border-radius:10px;">
+
+    <h3>📱 Add Firmware</h3>
+
+    <input id="adminBrand" placeholder="Brand"><br><br>
+    <input id="adminModel" placeholder="Model"><br><br>
+    <input id="adminAndroid" placeholder="Android"><br><br>
+    <input id="adminVersion" placeholder="Version"><br><br>
+    <input id="adminSize" placeholder="Size"><br><br>
+    <input id="adminLink" placeholder="Download Link"><br><br>
+
+    <button onclick="addFirmware()" style="background:#1565c0;color:white;padding:12px;border:0;border-radius:8px;">
+      ➕ Add Firmware
+    </button>
+
+  </div>
+
+  <div id="toolForm" style="display:none;background:white;padding:15px;border-radius:10px;">
+
+    <h3>🛠 Add Service Tool</h3>
+
+    <input id="adminToolCategory" placeholder="Tool Category"><br><br>
+    <input id="adminToolName" placeholder="Tool Name"><br><br>
+    <input id="adminToolVersion" placeholder="Tool Version"><br><br>
+    <input id="adminToolSize" placeholder="Tool Size"><br><br>
+    <input id="adminToolLink" placeholder="Tool Download Link"><br><br>
+
+    <button onclick="addTool()" style="background:#2e7d32;color:white;padding:12px;border:0;border-radius:8px;">
+      ➕ Add Tool
+    </button>
+
+  </div>
+
+</div>
+</body>
+</html>
